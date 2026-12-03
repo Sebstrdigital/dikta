@@ -31,27 +31,24 @@ void Theme::reload()
         if (QFileInfo::exists(path))
             m_watcher.addPath(path);
 
-    QString accent = "#FFD60A";
-    QString foreground = "#eeeeee";
+    QString text;
     QFile file(colors);
-    if (file.open(QIODevice::ReadOnly)) {
-        static const QRegularExpression pattern(
-            R"re(^\s*accent\s*=\s*["'](#[0-9a-fA-F]{6})["'])re",
+    if (file.open(QIODevice::ReadOnly))
+        text = QString::fromUtf8(file.readAll());
+    const auto value = [&text](const QString &key, const QString &fallback) {
+        const QRegularExpression pattern(
+            QStringLiteral(R"re(^\s*%1\s*=\s*["'](#[0-9a-fA-F]{6})["'])re").arg(key),
             QRegularExpression::MultilineOption);
-        const QString text = QString::fromUtf8(file.readAll());
         const auto match = pattern.match(text);
-        if (match.hasMatch())
-            accent = match.captured(1);
-        static const QRegularExpression foregroundPattern(
-            R"re(^\s*foreground\s*=\s*["'](#[0-9a-fA-F]{6})["'])re",
-            QRegularExpression::MultilineOption);
-        const auto foregroundMatch = foregroundPattern.match(text);
-        if (foregroundMatch.hasMatch())
-            foreground = foregroundMatch.captured(1);
-    }
-    if (accent != m_accent || foreground != m_foreground) {
+        return match.hasMatch() ? match.captured(1) : fallback;
+    };
+    const QString accent = value(QStringLiteral("accent"), QStringLiteral("#FFD60A"));
+    const QString foreground = value(QStringLiteral("foreground"), QStringLiteral("#eeeeee"));
+    const QString background = value(QStringLiteral("background"), QStringLiteral("#111113"));
+    if (accent != m_accent || foreground != m_foreground || background != m_background) {
         m_accent = accent;
         m_foreground = foreground;
+        m_background = background;
         emit changed();
     }
 }

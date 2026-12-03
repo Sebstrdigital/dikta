@@ -4,10 +4,12 @@
 
 #include <QByteArray>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QJsonObject>
 #include <QObject>
 #include <QProcess>
 #include <QStringList>
+#include <QTimer>
 #include <memory>
 
 class QTemporaryDir;
@@ -19,6 +21,7 @@ class Backend : public QObject
     Q_PROPERTY(QStringList history READ history NOTIFY changed)
     Q_PROPERTY(bool recording READ recording NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
+    Q_PROPERTY(qreal level READ level NOTIFY levelChanged)
     Q_PROPERTY(bool notificationsEnabled READ notificationsEnabled WRITE setNotificationsEnabled NOTIFY changed)
 
 public:
@@ -29,6 +32,7 @@ public:
     QStringList history() const { return m_history; }
     bool recording() const { return m_recording; }
     bool busy() const { return m_busy; }
+    qreal level() const { return m_level; }
     bool notificationsEnabled() const { return m_notificationsEnabled; }
     void setNotificationsEnabled(bool enabled);
 
@@ -37,9 +41,11 @@ public:
 
 signals:
     void changed();
+    void levelChanged();
 
 private:
-    enum class Phase { Idle, InspectStart, Capture, Transcribe, Copy, InspectPaste, Paste };
+    enum class Phase { Idle, InspectStart, Capture, Transcribe, SnapshotTypes, SnapshotData, Copy,
+                       InspectPaste, Paste, RestoreWait, RestoreCheck, Restore };
 
     void startCapture();
     void beginCapture();
@@ -57,6 +63,10 @@ private:
     void completeTranscription(const QString &text);
     void writeTiming(const QString &outcome, const QString &failureStage);
     void copyText(const QString &text, bool paste);
+    void startCopy();
+    void startLiveTranscription();
+    void killIfStuck(QList<Phase> phases);
+    void updateLevel();
     bool saveHistory();
     QString processFailure(const QString &action);
     void notify(const QString &message);
@@ -73,6 +83,12 @@ private:
     enum class WorkerState { Starting, Ready, Failed };
     WorkerState m_workerState = WorkerState::Starting;
     bool m_workerRequestSent = false;
+    bool m_liveStarted = false;
+    QTimer m_levelTimer;
+    QFile m_levelFile;
+    qreal m_level = 0;
+    QByteArray m_savedClipboard;
+    QString m_savedType;
     AudioFeedback m_audioFeedback;
     std::unique_ptr<QTemporaryDir> m_temporaryDir;
     QStringList m_history;

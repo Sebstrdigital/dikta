@@ -14,10 +14,12 @@ A checked item is implemented; unchecked items are future possibilities, not pro
 - [x] Theme-matched Omarchy bar panel with history, hotkey settings, About, and notification toggle
 - [x] Optional desktop notifications, disabled by default
 - [x] Start in the background at login
+- [x] Recording indicator with live voice level
+- [x] Transcribe while recording, for a short wait after stop
+- [x] Restore the previous clipboard after pasting
 - [ ] Push-to-talk
 - [ ] Configurable microphone
 - [ ] Silence auto-stop
-- [ ] Separate persistent recording indicator
 
 ## Other macOS features
 

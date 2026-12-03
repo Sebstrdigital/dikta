@@ -11,6 +11,8 @@
 #include <QSettings>
 #include <QTemporaryDir>
 #include <QTimer>
+#include <algorithm>
+#include <cmath>
 #include <fcntl.h>
 #include <unistd.h>
 
@@ -22,6 +24,8 @@ Backend::Backend(QObject *parent) : QObject(parent)
     connect(&m_process, qOverload<int, QProcess::ExitStatus>(&QProcess::finished),
             this, &Backend::processFinished);
     connect(&m_process, &QProcess::errorOccurred, this, &Backend::processError);
+    m_levelTimer.setInterval(33);
+    connect(&m_levelTimer, &QTimer::timeout, this, &Backend::updateLevel);
 
     QFile file(dataDirectory() + QStringLiteral("/history.json"));
     if (file.open(QIODevice::ReadOnly)) {
@@ -104,7 +108,7 @@ void Backend::startCapture()
                QStringLiteral("failed"), QStringLiteral("setup"));
         return;
     }
-    m_audioPath = m_temporaryDir->filePath(QStringLiteral("recording.wav"));
+    m_audioPath = m_temporaryDir->filePath(QStringLiteral("recording.pcm"));
     m_targetWindow.clear();
     m_warning.clear();
     m_stopRequested = false;
@@ -123,8 +127,54 @@ void Backend::beginCapture()
         QStringLiteral("-hide_banner"), QStringLiteral("-loglevel"), QStringLiteral("error"),
         QStringLiteral("-f"), QStringLiteral("pulse"), QStringLiteral("-i"), QStringLiteral("default"),
         QStringLiteral("-ac"), QStringLiteral("1"), QStringLiteral("-ar"), QStringLiteral("16000"),
-        QStringLiteral("-c:a"), QStringLiteral("pcm_s16le"), QStringLiteral("-y"), m_audioPath
+        // Raw PCM flushed per packet, so the worker and level meter can read it while recording.
+        QStringLiteral("-f"), QStringLiteral("s16le"), QStringLiteral("-flush_packets"), QStringLiteral("1"),
+        QStringLiteral("-y"), m_audioPath
     });
+}
+
+void Backend::updateLevel()
+{
+    if (!m_recording) {
+        m_levelTimer.stop();
+        m_levelFile.close();
+        m_level = 0;
+        emit levelChanged();
+        return;
+    }
+    if (!m_levelFile.isOpen() && !m_levelFile.open(QIODevice::ReadOnly))
+        return;  // ffmpeg has not created it yet
+    // Loudness of the newest ~50 ms (800 samples), in dB mapped to 0..1.
+    QByteArray data = m_levelFile.readAll().right(1600);
+    if ((m_levelFile.pos() - data.size()) % 2)
+        data.remove(0, 1);  // keep 16-bit sample alignment
+    const qsizetype count = data.size() / 2;
+    if (count == 0)
+        return;
+    double sum = 0;
+    for (qsizetype i = 0; i < count; ++i) {
+        const double sample = qint16(quint8(data[2 * i]) | (quint8(data[2 * i + 1]) << 8));  // s16le
+        sum += sample * sample;
+    }
+    const double rms = std::sqrt(sum / count) / 32768.0;
+    // shortcut: fixed -68..-30 dBFS range (this mic's room floor is about -78), not per microphone; adjust if bars sit flat or pinned.
+    m_level = std::clamp((20.0 * std::log10(rms + 1e-9) + 68.0) / 38.0, 0.0, 1.0);
+    emit levelChanged();
+}
+
+void Backend::startLiveTranscription()
+{
+    if (m_liveStarted || m_workerState != WorkerState::Ready
+        || (m_phase != Phase::Capture && m_phase != Phase::Transcribe))
+        return;
+    QJsonObject request;
+    request.insert(QStringLiteral("type"), QStringLiteral("start"));
+    request.insert(QStringLiteral("pcm_path"), m_audioPath);
+    const QByteArray line = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
+    m_liveStarted = true;
+    if (m_worker.write(line) != line.size())
+        workerFailed(QStringLiteral("Could not send audio to the transcription worker: %1")
+                         .arg(m_worker.errorString()), QStringLiteral("transcribe"));
 }
 
 void Backend::stopCapture()
@@ -190,7 +240,14 @@ void Backend::processStarted()
             m_status = QStringLiteral("Recording…");
             emit changed();
             notify(m_status);
+            startLiveTranscription();
+            m_levelFile.setFileName(m_audioPath);
+            m_levelTimer.start();
         }
+    } else if (m_phase == Phase::Restore) {
+        if (m_process.write(m_savedClipboard) < 0)
+            m_process.kill();  // finished handler reports it
+        m_process.closeWriteChannel();
     } else if (m_phase == Phase::Copy) {
         if (m_process.write(m_clipboardText) < 0) {
             m_phase = Phase::Idle;
@@ -241,7 +298,6 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus)
             if (m_stoppedAt >= 0)
                 m_timing.insert(QStringLiteral("stop_to_audio_ready_ms"),
                                 double(m_timingClock.elapsed() - m_stoppedAt));
-            m_audioFeedback.recordingStopped();
             m_phase = Phase::Transcribe;
             m_status = QStringLiteral("Transcribing…");
             emit changed();
@@ -256,6 +312,46 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus)
         }
         break;
     case Phase::Transcribe:
+        break;
+    case Phase::SnapshotTypes: {
+        m_savedType.clear();
+        const QList<QByteArray> types = success ? m_process.readAllStandardOutput().split('\n') : QList<QByteArray>();
+        // shortcut: restores one format only (plain text or PNG); rich formats like text/html are dropped.
+        for (const char *type : {"text/plain;charset=utf-8", "text/plain", "image/png"}) {
+            if (types.contains(QByteArray(type))) {
+                m_savedType = QString::fromLatin1(type);
+                break;
+            }
+        }
+        if (m_savedType.isEmpty()) {
+            startCopy();  // empty or unsupported clipboard: overwrite it, as before
+        } else {
+            m_phase = Phase::SnapshotData;
+            startProcess(QStringLiteral("wl-paste"), {QStringLiteral("--no-newline"), QStringLiteral("--type"), m_savedType});
+        }
+        break;
+    }
+    case Phase::SnapshotData:
+        m_savedClipboard = m_process.readAllStandardOutput();
+        if (!success)
+            m_savedType.clear();
+        startCopy();
+        break;
+    case Phase::RestoreWait:
+        break;
+    case Phase::RestoreCheck:
+        // Like macOS's change-count check: restore only if our transcript is still on the clipboard.
+        if (success && m_process.readAllStandardOutput() == m_clipboardText) {
+            m_phase = Phase::Restore;
+            startProcess(QStringLiteral("wl-copy"), {QStringLiteral("--type"), m_savedType});
+        } else {
+            finish(m_warning + QStringLiteral("Transcribed and pasted."), QStringLiteral("pasted"));
+        }
+        break;
+    case Phase::Restore:
+        finish(m_warning + (success ? QStringLiteral("Transcribed and pasted.")
+                                    : QStringLiteral("Transcribed and pasted; the previous clipboard could not be restored.")),
+               QStringLiteral("pasted"));
         break;
     case Phase::Copy:
         if (m_dictationTiming && m_copyStartedAt >= 0)
@@ -289,11 +385,31 @@ void Backend::processFinished(int exitCode, QProcess::ExitStatus exitStatus)
             startProcess(QStringLiteral("wtype"), keys);
         }
         break;
-    case Phase::Paste:
-        finish(success ? m_warning + QStringLiteral("Transcribed and pasted.")
-                       : m_warning + processFailure(QStringLiteral("Copied to clipboard, but paste failed")),
-               success ? QStringLiteral("pasted") : QStringLiteral("failed"));
+    case Phase::Paste: {
+        if (!success || m_savedType.isEmpty()) {
+            if (success)
+                m_audioFeedback.recordingStopped();
+            finish(success ? m_warning + QStringLiteral("Transcribed and pasted.")
+                           : m_warning + processFailure(QStringLiteral("Copied to clipboard, but paste failed")),
+                   success ? QStringLiteral("pasted") : QStringLiteral("failed"));
+            break;
+        }
+        m_audioFeedback.recordingStopped();
+        if (m_dictationTiming)
+            writeTiming(QStringLiteral("pasted"), QString());  // restore time is not dictation latency
+        m_phase = Phase::RestoreWait;
+        const quint64 generation = m_generation;
+        // Same settle time as macOS: the target reads the clipboard after it receives the key event.
+        QTimer::singleShot(500, this, [this, generation] {
+            if (m_generation != generation || m_phase != Phase::RestoreWait)
+                return;
+            m_phase = Phase::RestoreCheck;
+            startProcess(QStringLiteral("wl-paste"), {QStringLiteral("--no-newline"),
+                                                      QStringLiteral("--type"), QStringLiteral("text/plain;charset=utf-8")});
+            killIfStuck({Phase::RestoreCheck});
+        });
         break;
+    }
     case Phase::Idle:
         break;
     }
@@ -305,6 +421,12 @@ void Backend::processError(QProcess::ProcessError error)
         return;
     if (m_phase == Phase::InspectStart) {
         beginCapture();
+    } else if (m_phase == Phase::SnapshotTypes || m_phase == Phase::SnapshotData) {
+        m_savedType.clear();
+        startCopy();
+    } else if (m_phase == Phase::RestoreCheck || m_phase == Phase::Restore) {
+        finish(m_warning + QStringLiteral("Transcribed and pasted; the previous clipboard could not be restored."),
+               QStringLiteral("pasted"));
     } else if (m_phase == Phase::InspectPaste) {
         finish(m_warning + QStringLiteral("Copied to clipboard; focus could not be verified, so nothing was pasted."),
                QStringLiteral("copied_no_paste"));
@@ -349,6 +471,7 @@ void Backend::workerFailed(const QString &message, const QString &stage)
     m_workerFailure = message;
     m_workerFailureStage = stage;
     m_workerRequestSent = false;
+    m_liveStarted = false;
     if (m_worker.state() != QProcess::NotRunning)
         m_worker.kill();
     if (m_phase == Phase::Transcribe) {
@@ -368,10 +491,14 @@ void Backend::sendTranscription()
 {
     if (m_phase != Phase::Transcribe || m_workerState != WorkerState::Ready || m_workerRequestSent)
         return;
+    startLiveTranscription();  // worker became ready only after recording began
+    if (m_workerState != WorkerState::Ready)
+        return;
     QJsonObject request;
-    request.insert(QStringLiteral("audio_path"), m_audioPath);
+    request.insert(QStringLiteral("type"), QStringLiteral("finish"));
     const QByteArray line = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
     m_workerRequestSent = true;
+    m_liveStarted = false;
     if (m_worker.write(line) != line.size())
         workerFailed(QStringLiteral("Could not send audio to the transcription worker: %1")
                          .arg(m_worker.errorString()), QStringLiteral("transcribe"));
@@ -399,6 +526,7 @@ void Backend::readWorkerOutput()
             && response.value(QStringLiteral("model_init_ms")).isDouble()
             && response.value(QStringLiteral("model_init_ms")).toDouble() >= 0) {
             m_workerState = WorkerState::Ready;
+            startLiveTranscription();
             if (m_phase == Phase::Transcribe) {
                 m_timing.insert(QStringLiteral("model_init_ms"), double(m_workerWait.elapsed()));
                 m_workerWait.invalidate();
@@ -431,6 +559,8 @@ void Backend::readWorkerOutput()
                    && response.value(QStringLiteral("decode_ms")).toDouble() >= 0) {
             m_workerRequestSent = false;
             m_timing.insert(QStringLiteral("decode_ms"), response.value(QStringLiteral("decode_ms")));
+            if (response.value(QStringLiteral("live_decode_ms")).isDouble())
+                m_timing.insert(QStringLiteral("live_decode_ms"), response.value(QStringLiteral("live_decode_ms")));
             completeTranscription(response.value(QStringLiteral("text")).toString().trimmed());
         } else {
             workerFailed(QStringLiteral("Unexpected response from transcription worker."),
@@ -480,8 +610,10 @@ void Backend::writeTiming(const QString &outcome, const QString &failureStage)
                 stage = m_timing.value(QStringLiteral("transcription_failure_stage")).toString();
                 if (stage.isEmpty()) stage = QStringLiteral("transcribe");
                 break;
+            case Phase::SnapshotTypes: case Phase::SnapshotData:
             case Phase::Copy: stage = QStringLiteral("copy"); break;
             case Phase::InspectPaste: stage = QStringLiteral("inspect_paste"); break;
+            case Phase::RestoreWait: case Phase::RestoreCheck: case Phase::Restore:
             case Phase::Paste: stage = QStringLiteral("paste"); break;
             case Phase::Idle: stage = QStringLiteral("setup"); break;
             }
@@ -510,6 +642,12 @@ void Backend::finish(const QString &status, const QString &outcome, const QStrin
 {
     if (m_dictationTiming)
         writeTiming(outcome, failureStage);
+    if (m_liveStarted && m_workerState == WorkerState::Ready) {
+        m_worker.write("{\"type\":\"cancel\"}\n");  // no reply; a dead worker reports itself
+    }
+    m_liveStarted = false;
+    m_savedClipboard.clear();
+    m_savedType.clear();
     m_phase = Phase::Idle;
     m_recording = false;
     m_busy = false;
@@ -527,11 +665,37 @@ void Backend::copyText(const QString &text, bool paste)
         m_copyStartedAt = m_timingClock.elapsed();
     m_clipboardText = text.toUtf8();
     m_pasteAfterCopy = paste;
+    m_savedType.clear();
     m_busy = true;
-    m_phase = Phase::Copy;
     m_status = QStringLiteral("Copying to clipboard…");
     emit changed();
-    startProcess(QStringLiteral("wl-copy"), {QStringLiteral("--type"), QStringLiteral("text/plain;charset=utf-8")});
+    if (!paste) {
+        startCopy();
+        return;
+    }
+    // Save the current clipboard so it can be put back after the paste, as on macOS.
+    m_phase = Phase::SnapshotTypes;
+    startProcess(QStringLiteral("wl-paste"), {QStringLiteral("--list-types")});
+    killIfStuck({Phase::SnapshotTypes, Phase::SnapshotData});
+}
+
+void Backend::startCopy()
+{
+    m_phase = Phase::Copy;
+    QStringList arguments = {QStringLiteral("--type"), QStringLiteral("text/plain;charset=utf-8")};
+    if (!m_savedType.isEmpty())
+        arguments << QStringLiteral("--sensitive");  // transient: asks clipboard history to skip it
+    startProcess(QStringLiteral("wl-copy"), arguments);
+}
+
+void Backend::killIfStuck(QList<Phase> phases)
+{
+    // A wl-paste whose clipboard owner never answers must not stall the dictation.
+    const quint64 generation = m_generation;
+    QTimer::singleShot(2000, this, [this, generation, phases] {
+        if (m_generation == generation && phases.contains(m_phase) && m_process.state() != QProcess::NotRunning)
+            m_process.kill();
+    });
 }
 
 void Backend::copyHistory(int index)

@@ -145,10 +145,23 @@ Panel {
     id: button
     anchors.fill: parent
     bar: root.bar
-    text: root.state && root.state.recording ? "○" : root.state && root.state.busy ? "󰔟" : "󰍬"
-    active: !!root.state && (root.state.recording || root.state.busy)
+    text: root.state && root.state.recording ? "" : root.state && root.state.busy ? "󰔟" : "󰍬"
+    iconComponent: root.state && root.state.recording ? recordingIcon : null
+    active: !!root.state && root.state.recording
     dimmed: !root.state
     onPressed: function(b) { if (b === Qt.LeftButton) root.toggle() }
+  }
+
+  Component {
+    id: recordingIcon
+    Rectangle {
+      width: 20
+      height: 20
+      radius: width / 2
+      color: "transparent"
+      border.width: 4
+      border.color: button.activeColor
+    }
   }
 
   KeyboardPanel {

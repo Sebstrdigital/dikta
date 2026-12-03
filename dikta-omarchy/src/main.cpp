@@ -25,6 +25,7 @@
 #include <QSystemTrayIcon>
 #include <QTimer>
 #include <cerrno>
+#include <memory>
 #include <cstdio>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -167,6 +168,10 @@ int main(int argc, char *argv[])
         qWarning() << "Cannot create shortcut window:" << hotkeyComponent.errors();
         return 1;
     }
+    QQmlComponent overlayComponent(&engine, QUrl(QStringLiteral("qrc:/Overlay.qml")));
+    std::unique_ptr<QObject> overlay(overlayComponent.create());
+    if (!overlay)  // the indicator is optional: dictation keeps working without it
+        qWarning() << "Cannot create recording overlay:" << overlayComponent.errors();
     QMenu trayMenu;
     QAction *toggleAction = trayMenu.addAction(QObject::tr("Start dictation"));
     QMenu *historyMenu = trayMenu.addMenu(QObject::tr("History"));
