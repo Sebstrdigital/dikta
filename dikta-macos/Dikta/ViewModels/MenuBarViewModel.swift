@@ -32,7 +32,18 @@ enum ReadAloudPhase {
 @MainActor
 final class MenuBarViewModel: ObservableObject {
     // State
-    @Published var appState: AppState = .loading
+    @Published var appState: AppState = .loading {
+        didSet {
+            guard oldValue != appState, !Self.isRunningUnderXCTestHost else { return }
+            if appState == .recording, !stopAfterRecordingStarts {
+                let panel = recordingWaveform ?? RecordingWaveformPanel { [audioRecorder] in audioRecorder.inputRMS }
+                recordingWaveform = panel
+                panel.show(micSensitivity: configService.micSensitivity)
+            } else {
+                recordingWaveform?.hide()
+            }
+        }
+    }
     @Published private(set) var readAloudPhase: ReadAloudPhase?
     /// Fraction (0...1) of an in-progress Whisper model download, mirrored from
     /// `transcriber.downloadProgress` while `appState == .loading`. Nil when no
@@ -119,6 +130,7 @@ final class MenuBarViewModel: ObservableObject {
 
     // Window controllers
     let hotkeyWindowController = HotkeyRecordingWindowController()
+    private var recordingWaveform: RecordingWaveformPanel?
 
     /// - Parameters:
     ///   - engine: Transcription engine to use. Production defaults to Parakeet

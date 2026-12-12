@@ -17,6 +17,7 @@ A checked item is implemented; unchecked items are future possibilities, not pro
 - [x] Recording indicator with live voice level
 - [x] Transcribe while recording, for a short wait after stop
 - [x] Restore the previous clipboard after pasting
+- [ ] Restyle the recording indicator to match the macOS glass pill: translucent with a soft rim and fine, high-contrast bars. Keep the live mic waveform scrolling and the overlay click-through.
 - [ ] Push-to-talk
 - [ ] Configurable microphone
 - [ ] Silence auto-stop

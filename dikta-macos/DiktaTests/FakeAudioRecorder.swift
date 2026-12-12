@@ -20,6 +20,7 @@ final class FakeAudioRecorder: AudioRecording {
     var accumulateInMemory: Bool = true
     var onLiveSamples: (([Float]) -> Void)?
     var onSilenceAutoStop: (([Float]) -> Void)?
+    var inputRMS: Float = 0
 
     // MARK: Injected behavior
 

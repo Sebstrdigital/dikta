@@ -18,6 +18,7 @@ Download the latest DMG from [Releases](https://github.com/Sebstrdigital/dikta/r
 - **fn/Globe Key Support** — use the fn/Globe key as a hotkey modifier
 - **Auto-paste** — transcription goes straight to your cursor via Cmd+V simulation
 - **Silence Auto-Stop** — recording stops automatically after 10 seconds of silence
+- **Live Recording Waveform** — shows your microphone level at the bottom of the display under your pointer without taking focus; disappears when recording stops
 - **Formatting** — select pasted text and press the Format hotkey to turn a run-on dictation into paragraphs, greetings and lists, deterministically and offline
 - **Call Debrief** — record a call (your mic plus the audio you hear), get a Me/Them transcript and a rolling summary with decisions, action items and open questions. Summaries come from Apple's on-device Foundation Models, a local Ollama model, or a built-in heuristic, never a cloud service.
 - **Debrief mode** — the same summary pipeline for a single microphone recording or an audio file you drop in

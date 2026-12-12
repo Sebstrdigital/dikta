@@ -117,6 +117,7 @@
 		100000000000000000000031 /* MenuBarView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000031 /* MenuBarView.swift */; };
 		100000000000000000000032 /* HotkeyRecordingWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000032 /* HotkeyRecordingWindow.swift */; };
 		100000000000000000000033 /* OnboardingWindow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000033 /* OnboardingWindow.swift */; };
+		B2A1E6000000000000000001 /* RecordingWaveform.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2A1E6000000000000000002 /* RecordingWaveform.swift */; };
 		/* App */
 		100000000000000000000041 /* DiktaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000041 /* DiktaApp.swift */; };
 
@@ -139,6 +140,7 @@
 
 		/* Tests */
 		100000000000000000000071 /* DiktaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 200000000000000000000071 /* DiktaTests.swift */; };
+		B2A1E6000000000000000003 /* RecordingWaveformTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B2A1E6000000000000000004 /* RecordingWaveformTests.swift */; };
 		100000000000000000000072 /* Dikta.app in Frameworks */ = {isa = PBXBuildFile; fileRef = 400000000000000000000001 /* Dikta.app */; };
 F10000000000000000000014 = {isa = PBXBuildFile; fileRef = F1000000000000000000000A; };
 F10000000000000000000015 = {isa = PBXBuildFile; fileRef = F1000000000000000000000B; };
@@ -211,6 +213,7 @@ K30000000000000000000003 = {isa = PBXBuildFile; fileRef = K300000000000000000000
 		200000000000000000000031 /* MenuBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarView.swift; sourceTree = "<group>"; };
 		200000000000000000000032 /* HotkeyRecordingWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyRecordingWindow.swift; sourceTree = "<group>"; };
 		200000000000000000000033 /* OnboardingWindow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingWindow.swift; sourceTree = "<group>"; };
+		B2A1E6000000000000000002 /* RecordingWaveform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingWaveform.swift; sourceTree = "<group>"; };
 		/* App */
 		200000000000000000000041 /* DiktaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiktaApp.swift; sourceTree = "<group>"; };
 
@@ -240,6 +243,7 @@ K30000000000000000000003 = {isa = PBXBuildFile; fileRef = K300000000000000000000
 
 		/* Tests */
 		200000000000000000000071 /* DiktaTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiktaTests.swift; sourceTree = "<group>"; };
+		B2A1E6000000000000000004 /* RecordingWaveformTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecordingWaveformTests.swift; sourceTree = "<group>"; };
 		200000000000000000000075 /* MicMutingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MicMutingTests.swift; sourceTree = "<group>"; };
 		200000000000000000000104 /* TranscriptionSupportTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TranscriptionSupportTests.swift; sourceTree = "<group>"; };
 		200000000000000000000105 /* FakeTranscriptionEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FakeTranscriptionEngine.swift; sourceTree = "<group>"; };
@@ -370,6 +374,7 @@ F20000000000000000000021 = {isa = PBXFrameworksBuildPhase; buildActionMask = 214
 			isa = PBXGroup;
 			children = (
 				200000000000000000000071 /* DiktaTests.swift */,
+				B2A1E6000000000000000004 /* RecordingWaveformTests.swift */,
 				200000000000000000000075 /* MicMutingTests.swift */,
 				200000000000000000000104 /* TranscriptionSupportTests.swift */,
 				200000000000000000000105 /* FakeTranscriptionEngine.swift */,
@@ -501,6 +506,7 @@ F20000000000000000000021 = {isa = PBXFrameworksBuildPhase; buildActionMask = 214
 				200000000000000000000031 /* MenuBarView.swift */,
 				200000000000000000000032 /* HotkeyRecordingWindow.swift */,
 				200000000000000000000033 /* OnboardingWindow.swift */,
+				B2A1E6000000000000000002 /* RecordingWaveform.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -665,6 +671,7 @@ F1000000000000000000002C = {isa = PBXTargetDependency; target = F100000000000000
 			files = (
 				F10000000000000000000019,F20000000000000000000004,
                 100000000000000000000071 /* DiktaTests.swift in Sources */,
+				B2A1E6000000000000000003 /* RecordingWaveformTests.swift in Sources */,
 
 				100000000000000000000075 /* MicMutingTests.swift in Sources */,
 				100000000000000000000104 /* TranscriptionSupportTests.swift in Sources */,
@@ -753,6 +760,7 @@ F1000000000000000000002C = {isa = PBXTargetDependency; target = F100000000000000
 				100000000000000000000102 /* UvenMuter.swift in Sources */,
 				100000000000000000000032 /* HotkeyRecordingWindow.swift in Sources */,
 				100000000000000000000033 /* OnboardingWindow.swift in Sources */,
+				B2A1E6000000000000000001 /* RecordingWaveform.swift in Sources */,
 				100000000000000000000091 /* SentenceEmbeddingService.swift in Sources */,
 				100000000000000000000109 /* DebriefSummary.swift in Sources */,
 				100000000000000000000110 /* DebriefSummarizer.swift in Sources */,
@@ -916,7 +924,7 @@ F1000000000000000000002D = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147
 				CODE_SIGN_IDENTITY = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.5.9;
+				CURRENT_PROJECT_VERSION = 1.5.10;
 				DEVELOPMENT_TEAM = UUM29335B4;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -929,7 +937,7 @@ F1000000000000000000002D = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.5.9;
+				MARKETING_VERSION = 1.5.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.duatalk.app;
 				PRODUCT_NAME = Dikta;
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -946,7 +954,7 @@ F1000000000000000000002D = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147
 				CODE_SIGN_IDENTITY = "Developer ID Application";
 				CODE_SIGN_STYLE = Manual;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 1.5.9;
+				CURRENT_PROJECT_VERSION = 1.5.10;
 				DEVELOPMENT_TEAM = UUM29335B4;
 				ENABLE_HARDENED_RUNTIME = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -959,7 +967,7 @@ F1000000000000000000002D = {isa = PBXCopyFilesBuildPhase; buildActionMask = 2147
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.5.9;
+				MARKETING_VERSION = 1.5.10;
 				PRODUCT_BUNDLE_IDENTIFIER = com.duatalk.app;
 				PRODUCT_NAME = Dikta;
 				SWIFT_EMIT_LOC_STRINGS = YES;

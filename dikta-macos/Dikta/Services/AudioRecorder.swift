@@ -7,6 +7,9 @@ final class AudioRecorder {
     private var audioConverter: AVAudioConverter?
     private var audioBuffer: [Float] = []
     private let bufferLock = NSLock()
+    private var latestInputRMS: Float = 0
+
+    var inputRMS: Float { bufferLock.withLock { latestInputRMS } }
     private var isRecording = false
     private var configObserver: NSObjectProtocol?
 
@@ -156,6 +159,7 @@ final class AudioRecorder {
         silenceStartDate = nil
         bufferLock.lock()
         audioBuffer.removeAll()
+        latestInputRMS = 0
         bufferLock.unlock()
 
         // Install tap on input node
@@ -233,10 +237,12 @@ final class AudioRecorder {
         if let channelData = outputBuffer.floatChannelData {
             let frameLength = Int(outputBuffer.frameLength)
             let samples = Array(UnsafeBufferPointer(start: channelData[0], count: frameLength))
+            let rms = (samples.reduce(0.0) { $0 + $1 * $1 } / Float(frameLength)).squareRoot()
 
             // Live tap first, under the lock (see `onLiveSamples`), so a
             // consumer writing to disk is ordered against `stopRecording()`.
             bufferLock.lock()
+            latestInputRMS = rms
             onLiveSamples?(samples)
             bufferLock.unlock()
 
@@ -267,7 +273,7 @@ final class AudioRecorder {
             // must not pay for bookkeeping it has switched off.
             guard silenceAutoStopEnabled else { return }
 
-            guard let trimCount = silenceAutoStopTrimCount(samples: samples) else { return }
+            guard let trimCount = silenceAutoStopTrimCount(rms: rms) else { return }
 
             // Only now — on the one callback that actually fires auto-stop — is
             // the capture buffer read.
@@ -291,7 +297,7 @@ final class AudioRecorder {
     /// trailing samples to trim when auto-stop should fire now, or nil when it
     /// shouldn't.
     ///
-    /// Takes only the new chunk, never the capture buffer. Binding the capture
+    /// Takes only the new chunk's RMS, never the capture buffer. Binding the capture
     /// buffer to a local on every tap callback is cheap on its own (Swift
     /// arrays are copy-on-write, and a binding that dies inside the callback
     /// never breaks uniqueness) but it escaped into the auto-stop callback,
@@ -300,13 +306,7 @@ final class AudioRecorder {
     /// hot path free of the buffer entirely.
     ///
     /// Internal so it can be unit-tested without a microphone.
-    func silenceAutoStopTrimCount(samples: [Float], now: Date = Date()) -> Int? {
-        guard !samples.isEmpty else { return nil }
-
-        // RMS energy of this chunk
-        let sumOfSquares = samples.reduce(0.0) { $0 + $1 * $1 }
-        let rms = (sumOfSquares / Float(samples.count)).squareRoot()
-
+    func silenceAutoStopTrimCount(rms: Float, now: Date = Date()) -> Int? {
         guard rms < silenceRMSThreshold else {
             // Speech detected — reset silence timer
             silenceStartDate = nil
@@ -349,6 +349,7 @@ final class AudioRecorder {
         // happens no further live-sample call can start, and any in-flight
         // one has already finished — so the owner may close its writer.
         onLiveSamples = nil
+        latestInputRMS = 0
         let result = audioBuffer
         audioBuffer.removeAll()
         bufferLock.unlock()

@@ -33,6 +33,9 @@ protocol AudioRecording: AnyObject {
     /// See `AudioRecorder.onSilenceAutoStop`. Called on the main thread.
     var onSilenceAutoStop: (([Float]) -> Void)? { get set }
 
+    /// RMS of the most recent converted microphone chunk; zero before capture.
+    var inputRMS: Float { get }
+
     // MARK: Lifecycle
 
     /// True between a successful `startRecording` and `stopRecording`.

@@ -407,30 +407,22 @@ final class AudioRecorderDebriefOverrideTests: XCTestCase {
 
     // MARK: - silenceAutoStopTrimCount
 
-    private func loud(_ count: Int = 1024) -> [Float] {
-        [Float](repeating: 0.5, count: count)
-    }
-
-    private func quiet(_ count: Int = 1024) -> [Float] {
-        [Float](repeating: 0, count: count)
-    }
-
     func test_trimCount_silenceShorterThanThreshold_doesNotFire() {
         let recorder = AudioRecorder()
         let t0 = Date()
 
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0))
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0.addingTimeInterval(5)))
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0.addingTimeInterval(9.9)))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0.addingTimeInterval(5)))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0.addingTimeInterval(9.9)))
     }
 
     func test_trimCount_silencePastThreshold_firesWithTrailingSilenceTrimmed() {
         let recorder = AudioRecorder()
         let t0 = Date()
 
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0))
 
-        let trim = recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0.addingTimeInterval(11))
+        let trim = recorder.silenceAutoStopTrimCount(rms: 0, now: t0.addingTimeInterval(11))
         // 11 s of trailing silence at 16 kHz
         XCTAssertEqual(trim, 176_000)
     }
@@ -439,28 +431,23 @@ final class AudioRecorderDebriefOverrideTests: XCTestCase {
         let recorder = AudioRecorder()
         let t0 = Date()
 
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0))
         // Speech at t+9 restarts the clock...
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: loud(), now: t0.addingTimeInterval(9)))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0.5, now: t0.addingTimeInterval(9)))
         // ...so silence at t+11 is only 0 s old and must not fire.
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0.addingTimeInterval(11)))
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0.addingTimeInterval(20)))
-        XCTAssertNotNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0.addingTimeInterval(22)))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0.addingTimeInterval(11)))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0.addingTimeInterval(20)))
+        XCTAssertNotNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0.addingTimeInterval(22)))
     }
 
     func test_trimCount_firingResetsSoItDoesNotRetriggerImmediately() {
         let recorder = AudioRecorder()
         let t0 = Date()
 
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0))
-        XCTAssertNotNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0.addingTimeInterval(11)))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0))
+        XCTAssertNotNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0.addingTimeInterval(11)))
         // Next silent chunk starts a fresh window rather than firing again.
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: quiet(), now: t0.addingTimeInterval(11.1)))
-    }
-
-    func test_trimCount_emptyChunkIsIgnored() {
-        let recorder = AudioRecorder()
-        XCTAssertNil(recorder.silenceAutoStopTrimCount(samples: [], now: Date()))
+        XCTAssertNil(recorder.silenceAutoStopTrimCount(rms: 0, now: t0.addingTimeInterval(11.1)))
     }
 }
 
