@@ -39,6 +39,8 @@ Planning/investigation only. No implementation, new release, or publishing autho
 - [ ] Read Aloud selection support in Neovim (reported 2026-10-12): user observes selected text does not appear to reach the clipboard for Read Aloud. Defer investigation and improvement; selection mode, terminal environment, clipboard integration, and cause are unconfirmed. Do not assume the existing pi terminal-selection issue has the same cause. No implementation authorized.
 - [ ] Export history to file (markdown or plain text)
 - [ ] Customizable history length (currently hardcoded to 5)
+- [ ] Recreate Dikta in Rust (future project, idea 2026-12-03). Goal: one cross-platform app replacing the three separate implementations (Swift, C#, C++/Qt+Python). Shape: a shared Rust core (audio capture + level, sherpa-onnx transcription with live chunked decode, clipboard save/restore, history, config, timing) with thin per-platform shells (paste injection, global hotkey or Hyprland bind, overlay/tray, permissions). Ship Linux + Windows first; keep the Swift macOS app until Rust reaches dictation parity (macOS loses Neural Engine acceleration and has Read Aloud, Call Debrief and Foundation Models to port). Verify first: sherpa-onnx Rust binding maturity, CoreML execution provider for the chosen model, UI toolkit (Tauri/Slint/egui). Plan with /spec or /takt-prd before any code.
+- [ ] Omarchy overlay: tune waveform sensitivity from the temporary `peak` log (dikta-omarchy/src/Overlay.qml, logged on hide; added 2026-12-14), then remove that console.log line.
 
 ## Hygiene (low priority)
 
