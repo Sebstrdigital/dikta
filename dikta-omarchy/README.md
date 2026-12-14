@@ -4,7 +4,7 @@ Offline dictation for Omarchy/Hyprland, using Parakeet Ultra on the CPU. See [FE
 
 ## Install
 
-Requires Qt 6 development tools (`qmake6`, Qt Quick, Quick Controls, and Multimedia), a C++ compiler, make, ffmpeg with PulseAudio support, `wl-copy`, `wtype`, `hyprctl`, `curl`, `sha256sum`, and `uv`. From this directory, run `bin/install` to build and install for the current user. It downloads about 670 MB of model files and verifies their SHA-256 hashes. Keep this source directory in place: the installed launchers and Omarchy panel point into it. If you move it, run `bin/install` again from the new location.
+Requires Qt 6 development tools (`qmake6`, Qt Quick, Quick Controls, and Multimedia), a C++ compiler, make, ffmpeg with PulseAudio support, `wl-copy`, `wtype`, `hyprctl`, `curl`, `sha256sum`, and `uv`. The recording overlay requires Qt 6.4 or newer for `FrameAnimation`. From this directory, run `bin/install` to build and install for the current user. It downloads about 670 MB of model files and verifies their SHA-256 hashes. Keep this source directory in place: the installed launchers and Omarchy panel point into it. If you move it, run `bin/install` again from the new location.
 
 Add an Omarchy Hyprland binding for `dikta --toggle` (for example Alt+Space), then reload Hyprland. To enable changing it in Dikta, have the binding file load `~/.config/dikta/shortcuts.lua` when present and use the default binding otherwise. Dikta starts in the background at login.
 
