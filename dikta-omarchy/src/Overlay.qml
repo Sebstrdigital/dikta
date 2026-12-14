@@ -15,7 +15,7 @@ Window {
     function snap(v) { return Math.round(v * dpr) / dpr }
 
     readonly property real borderWidth: px(2)
-    readonly property real barWidth: px(2)
+    readonly property real barWidth: px(1)
     readonly property real step: px(5)  // bar plus gap; whole physical px so every gap is equal
     readonly property real inset: px(8) // space between border and bars
     readonly property int barCount: Math.floor((width - 2 * inset - barWidth) / step) + 1
